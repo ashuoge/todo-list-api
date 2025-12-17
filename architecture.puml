@@ -1,0 +1,183 @@
+@startuml TodoList_API_Architecture
+
+!theme plain
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+
+' === Layer Definitions ===
+package "Presentation Layer" {
+    [AuthenticationController]
+    [TodoController] 
+    [TagController]
+    [ActivityController]
+    [UserController]
+    [GlobalExceptionHandler]
+}
+
+package "Business Logic Layer" {
+    [AuthenticationServiceImpl]
+    [TodoServiceImpl]
+    [TagServiceImpl] 
+    [ActivityServiceImpl]
+    [UserDetailsServiceImpl]
+}
+
+package "Data Access Layer" {
+    [TodoRepository]
+    [TagRepository]
+    [ActivityRepository]
+    [UserRepository]
+}
+
+package "Security Layer" {
+    [SecurityConfig]
+    [JwtUtils]
+    [AuthTokenFilter]
+    [AuthEntryPointJwt]
+}
+
+package "Data Transfer Objects" {
+    [TodoDTO]
+    [UserDTO]
+    [TagDTO]
+    [JwtResponseDTO]
+    [LoginRequestDTO]
+    [RegisterRequestDTO]
+}
+
+package "Entity Models" {
+    [Todo]
+    [User]
+    [Tag]
+    [Activity]
+    [Status]
+    [Priority]
+    [Role]
+    [Action]
+}
+
+package "Mapping Layer" {
+    [TodoMapper]
+    [UserMapper]
+    [TagMapper]
+}
+
+package "Configuration" {
+    [OpenApiConfig]
+    [Application Properties]
+}
+
+' === External Systems ===
+database "MySQL Database" {
+    [users_table]
+    [todos_table]
+    [tags_table]
+    [activities_table]
+}
+
+external "Swagger UI" {
+    [API Documentation]
+}
+
+external "Client Applications" {
+    [Web Client]
+    [Mobile App]
+    [Postman]
+}
+
+' === Relationships ===
+
+' Presentation to Business Logic
+[AuthenticationController] --> [AuthenticationServiceImpl] : uses
+[TodoController] --> [TodoServiceImpl] : uses
+[TagController] --> [TagServiceImpl] : uses
+[ActivityController] --> [ActivityServiceImpl] : uses
+[UserController] --> [UserDetailsServiceImpl] : uses
+
+' Business Logic to Data Access
+[AuthenticationServiceImpl] --> [UserRepository] : uses
+[TodoServiceImpl] --> [TodoRepository] : uses
+[TagServiceImpl] --> [TagRepository] : uses
+[ActivityServiceImpl] --> [ActivityRepository] : uses
+[UserDetailsServiceImpl] --> [UserRepository] : uses
+
+' Data Access to Database
+[TodoRepository] --> [todos_table] : manages
+[UserRepository] --> [users_table] : manages
+[TagRepository] --> [tags_table] : manages
+[ActivityRepository] --> [activities_table] : manages
+
+' DTO to Entity Mapping
+[TodoServiceImpl] --> [TodoMapper] : uses
+[UserRepository] --> [UserMapper] : uses
+[TagServiceImpl] --> [TagMapper] : uses
+
+' Security Flow
+[AuthTokenFilter] --> [JwtUtils] : validates tokens
+[SecurityConfig] --> [UserDetailsServiceImpl] : user details
+[AuthEntryPointJwt] --> [GlobalExceptionHandler] : error handling
+
+' DTO Relationships
+[AuthenticationController] --> [LoginRequestDTO] : consumes
+[AuthenticationController] --> [RegisterRequestDTO] : consumes
+[AuthenticationController] --> [JwtResponseDTO] : produces
+[AuthenticationController] --> [UserDTO] : produces
+
+[TodoController] --> [TodoDTO] : consumes/produces
+[TagController] --> [TagDTO] : consumes/produces
+[ActivityController] --> [Activity] : produces
+
+' Entity Relationships
+[Todo] --> [User] : belongs to
+[Todo] --> [Tag] : many-to-many
+[Todo] --> [Status] : has
+[Todo] --> [Priority] : has
+[Activity] --> [User] : performed by
+[Activity] --> [Todo] : tracks
+[Activity] --> [Action] : has type
+[User] --> [Role] : has
+
+' Client to API
+[Web Client] --> [AuthenticationController] : REST API
+[Mobile App] --> [AuthenticationController] : REST API
+[Postman] --> [AuthenticationController] : REST API
+[Web Client] --> [TodoController] : REST API
+[Mobile App] --> [TodoController] : REST API
+[Postman] --> [TodoController] : REST API
+
+' Swagger Integration
+[OpenApiConfig] --> [API Documentation] : configures
+[API Documentation] --> [Web Client] : provides docs
+
+' Configuration
+[Application Properties] --> [MySQL Database] : connection config
+[SecurityConfig] --> [AuthTokenFilter] : configures filter
+
+' === Notes ===
+note right of AuthenticationController
+  JWT Token-based
+  Authentication
+end note
+
+note right of TodoController
+  Full CRUD Operations
+  Advanced Filtering
+  Pagination
+end note
+
+note right of SecurityConfig
+  Role-based Access Control
+  JWT Authentication
+  API Protection
+end note
+
+note bottom of MySQL Database
+  - users: User authentication
+  - todos: Todo items
+  - tags: Todo categorization  
+  - activities: Audit trail
+end note
+
+@enduml

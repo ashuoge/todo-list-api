@@ -1,0 +1,178 @@
+┌─────────────────────────────────────────────────────────────────────────────────────┐
+│                      TODO LIST API - SYSTEM ARCHITECTURE                      │
+└─────────────────────────────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────────────────────────────┐
+│                           CLIENT LAYER                                     │
+├─────────────────────────────────────────────────────────────────────────────────────┤
+│  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐                  │
+│  │ Web Client  │  │ Mobile App  │  │  Postman   │                  │
+│  └─────────────┘  └─────────────┘  └─────────────┘                  │
+└─────────────────────────────────────────────────────────────────────────────────────┘
+                                     │
+                                     ▼ HTTPS REST API
+┌─────────────────────────────────────────────────────────────────────────────────────┐
+│                        PRESENTATION LAYER                               │
+├─────────────────────────────────────────────────────────────────────────────────────┤
+│  ┌─────────────────────┐ ┌─────────────────────┐                      │
+│  │ AuthController      │ │ TodoController     │                      │
+│  │ - /api/auth/*      │ │ - /api/todos/*    │                      │
+│  └─────────────────────┘ └─────────────────────┘                      │
+│  ┌─────────────────────┐ ┌─────────────────────┐ ┌─────────────────┐  │
+│  │ TagController      │ │ ActivityController │ │ UserController │  │
+│  │ - /api/tags/*     │ │ - /api/activities  │ │ - /api/users/*  │  │
+│  └─────────────────────┘ └─────────────────────┘ └─────────────────┘  │
+└─────────────────────────────────────────────────────────────────────────────────────┘
+                                     │
+                                     ▼
+┌─────────────────────────────────────────────────────────────────────────────────────┐
+│                        BUSINESS LOGIC LAYER                               │
+├─────────────────────────────────────────────────────────────────────────────────────┤
+│  ┌──────────────────┐ ┌──────────────────┐ ┌──────────────────┐     │
+│  │ AuthService     │ │ TodoService     │ │ TagService     │     │
+│  └──────────────────┘ └──────────────────┘ └──────────────────┘     │
+│  ┌──────────────────┐ ┌──────────────────┐                          │
+│  │ ActivityService │ │ UserService     │                          │
+│  └──────────────────┘ └──────────────────┘                          │
+└─────────────────────────────────────────────────────────────────────────────────────┘
+                                     │
+                                     ▼
+┌─────────────────────────────────────────────────────────────────────────────────────┐
+│                         DATA ACCESS LAYER                                 │
+├─────────────────────────────────────────────────────────────────────────────────────┤
+│  ┌──────────────────┐ ┌──────────────────┐ ┌──────────────────┐     │
+│  │ TodoRepository   │ │ UserRepository │ │ TagRepository  │     │
+│  └──────────────────┘ └──────────────────┘ └──────────────────┘     │
+│  ┌──────────────────┐                                              │
+│  │ ActivityRepo    │                                              │
+│  └──────────────────┘                                              │
+└─────────────────────────────────────────────────────────────────────────────────────┘
+                                     │
+                                     ▼ JPA/Hibernate
+┌─────────────────────────────────────────────────────────────────────────────────────┐
+│                        DATABASE LAYER                                     │
+├─────────────────────────────────────────────────────────────────────────────────────┤
+│                       ┌─────────────────────┐                           │
+│                       │  MySQL Database   │                           │
+│                       └─────────────────────┘                           │
+│  ┌─────────────┐ ┌─────────────┐ ┌─────────────┐ ┌─────────────┐ │
+│  │ users      │ │ todos      │ │ tags       │ │ activities │ │
+│  └─────────────┘ └─────────────┘ └─────────────┘ └─────────────┘ │
+└─────────────────────────────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────────────────────────────┐
+│                         SECURITY LAYER                                     │
+├─────────────────────────────────────────────────────────────────────────────────────┤
+│  ┌──────────────────┐ ┌──────────────────┐ ┌──────────────────┐     │
+│  │ SecurityConfig   │ │ JwtUtils        │ │ AuthTokenFilter │     │
+│  │ - Role-based    │ │ - Token gen/    │ │ - Request       │     │
+│  │   access        │ │   validation    │ │   filtering    │     │
+│  └──────────────────┘ └──────────────────┘ └──────────────────┘     │
+└─────────────────────────────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────────────────────────────┐
+│                        DATA FLOW                                        │
+├─────────────────────────────────────────────────────────────────────────────────────┤
+│                                                                       │
+│  Client Request → Auth Filter → Controller → Service → Repository → DB     │
+│                                                                       │
+│  Client Response ← JSON Format ← DTO ← Entity ← JPA Query ← Tables      │
+│                                                                       │
+│  Security: JWT Token (Bearer) required for all protected endpoints    │
+│                                                                       │
+│  Data Flow:                                                           │
+│  1. Authentication: login → JWT token                                 │
+│  2. Authorization: request → token validation → user context           │
+│  3. Business: request → service logic → database operations              │
+│  4. Response: entity → DTO → JSON → HTTP response                    │
+│                                                                       │
+└─────────────────────────────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────────────────────────────┐
+│                     KEY FEATURES & COMPONENTS                             │
+├─────────────────────────────────────────────────────────────────────────────────────┤
+│                                                                       │
+│  📋 CORE FEATURES:                                                   │
+│  ✓ User Authentication (JWT-based)                                      │
+│  ✓ Todo Management (CRUD + Advanced Filtering)                            │
+│  ✓ Tag System (Create, Manage, Batch Query)                             │
+│  ✓ Activity Logging (Audit Trail)                                        │
+│  ✓ Admin Functions (User Management, Role Control)                          │
+│                                                                       │
+│  🔒 SECURITY FEATURES:                                                  │
+│  ✓ Password Encryption (BCrypt)                                          │
+│  ✓ JWT Token Authentication                                              │
+│  ✓ Role-based Access Control                                             │
+│  ✓ API Endpoint Protection                                               │
+│                                                                       │
+│  📊 QUERY FEATURES:                                                    │
+│  ✓ Pagination Support                                                   │
+│  ✓ Status-based Filtering                                               │
+│  ✓ Date Range Filtering                                                 │
+│  ✓ Tag-based Organization                                               │
+│                                                                       │
+│  🛠️  TECHNICAL FEATURES:                                                │
+│  ✓ Layered Architecture                                                │
+│  ✓ DTO Pattern Implementation                                            │
+│  ✓ Exception Handling                                                   │
+│  ✓ OpenAPI/Swagger Documentation                                       │
+│  ✓ MapStruct Object Mapping                                             │
+│                                                                       │
+└─────────────────────────────────────────────────────────────────────────────────────┘
+
+Files Generated:
+1. architecture.puml - PlantUML source code for diagram generation
+2. ARCHITECTURE.md - Detailed architecture documentation (Chinese & English)
+3. SYSTEM_ARCHITECTURE.txt - ASCII architecture overview
+
+To visualize the PlantUML diagram:
+- Use online tool: https://plantuml.com/plantuml/uml/
+- Use VS Code extension: "PlantUML"
+- Use IntelliJ plugin: "PlantUML integration"
+
+---
+
+## 📁 Generated Files Summary
+
+### 1. **architecture.puml** 
+- PlantUML source code for professional diagram generation
+- Complete definition of all layers, components, and relationships
+- Compatible with any PlantUML tool for visualization
+
+### 2. **ARCHITECTURE.md**
+- Detailed bilingual architecture documentation
+- Contains both Chinese and English versions
+- Complete technical specifications and design explanations
+
+### 3. **SYSTEM_ARCHITECTURE.txt**
+- ASCII art style architecture overview
+- Intuitive display of system hierarchy
+- Data flow and security component descriptions
+
+---
+
+## 🏗️ Architecture Highlights
+
+### **Layered Design**
+- **Presentation Layer**: REST API controllers, HTTP request handling
+- **Business Logic Layer**: Core business rules and data processing
+- **Data Access Layer**: JPA repositories, database operation abstraction
+- **Security Layer**: JWT authentication, role-based access control
+
+### **Core Components**
+- **User Management**: Registration, login, role control
+- **Todo Management**: Full CRUD + advanced filtering
+- **Tag System**: Categorization and batch queries
+- **Activity Logging**: Complete operation audit trail
+- **Admin Functions**: User management and full data access
+
+### **Technical Features**
+- **JWT Authentication**: Stateless token authentication
+- **Pagination Support**: Efficient data retrieval
+- **DTO Pattern**: Internal/external data model decoupling
+- **Exception Handling**: Unified error response mechanism
+- **API Documentation**: OpenAPI/Swagger integration
+
+---
+
+Now you have complete architecture documentation in both Chinese and English with visual diagram support!
