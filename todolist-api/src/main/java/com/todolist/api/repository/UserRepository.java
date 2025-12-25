@@ -1,15 +1,18 @@
 package com.todolist.api.repository;
 
 import com.todolist.api.model.User;
-import org.springframework.data.jpa.repository.JpaRepository;
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
 import org.springframework.stereotype.Repository;
 
-import java.util.Optional;
-
+@Mapper
 @Repository
-public interface UserRepository extends JpaRepository<User, Long> {
-    Optional<User> findByUsername(String username);
-    Optional<User> findByEmail(String email);
-    Boolean existsByUsername(String username);
-    Boolean existsByEmail(String email);
+public interface UserRepository {
+    
+    User findByUsername(@Param("username") String username);
+    User findById(Long id);
+    int insert(User user);
+    int update(User user);
+    int deleteById(Long id);
+    boolean existsByUsername(@Param("username") String username);
 }

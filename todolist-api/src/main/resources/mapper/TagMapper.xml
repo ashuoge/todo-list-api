@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.todolist.api.repository.TagRepository">
+
+    <resultMap id="tagResultMap" type="com.todolist.api.model.Tag">
+        <id property="id" column="id"/>
+        <result property="name" column="name"/>
+    </resultMap>
+
+    <select id="findAll" resultMap="tagResultMap">
+        SELECT id, name FROM tags ORDER BY name
+    </select>
+
+    <select id="findById" resultMap="tagResultMap">
+        SELECT id, name FROM tags WHERE id = #{id}
+    </select>
+
+    <insert id="insert" parameterType="com.todolist.api.model.Tag" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO tags (name) VALUES (#{name})
+    </insert>
+
+    <update id="update" parameterType="com.todolist.api.model.Tag">
+        UPDATE tags SET name = #{name} WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM tags WHERE id = #{id}
+    </delete>
+
+    <select id="existsByName" resultType="boolean">
+        SELECT COUNT(1) > 0 FROM tags WHERE name = #{name}
+    </select>
+
+    <select id="findByNameIn" resultMap="tagResultMap">
+        SELECT id, name FROM tags 
+        WHERE name IN
+        <foreach collection="names" item="name" open="(" separator="," close=")">
+            #{name}
+        </foreach>
+        ORDER BY name
+    </select>
+
+</mapper>

@@ -4,13 +4,10 @@ import com.todolist.api.dto.TagDTO;
 import com.todolist.api.model.Tag;
 import com.todolist.api.repository.TagRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
-import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -19,87 +16,85 @@ public class TagServiceImpl implements TagService {
     private final TagRepository tagRepository;
 
     @Override
+    @Transactional
     public TagDTO createTag(TagDTO tagDTO) {
-        // Check if tag with the same name already exists
-        tagRepository.findByName(tagDTO.getName())
-                .ifPresent(tag -> {
-                    throw new RuntimeException("Tag already exists: " + tagDTO.getName());
-                });
-
-        Tag tag = mapToEntity(tagDTO);
-        Tag savedTag = tagRepository.save(tag);
-        return mapToDto(savedTag);
+        Tag tag = Tag.builder()
+                .name(tagDTO.getName())
+                .build();
+        
+        tagRepository.insert(tag);
+        
+        // 获取生成的ID的完整Tag
+        Tag savedTag = tagRepository.findAll().stream()
+                .filter(t -> t.getName().equals(tagDTO.getName()))
+                .findFirst()
+                .orElseThrow(() -> new RuntimeException("Failed to retrieve saved tag"));
+        
+        return TagDTO.builder()
+                .id(savedTag.getId())
+                .name(savedTag.getName())
+                .build();
     }
 
     @Override
     public TagDTO getTagById(Long id) {
         Tag tag = tagRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Tag not found: " + id));
-        return mapToDto(tag);
-    }
-
-    @Override
-    public Page<TagDTO> getAllTags(Pageable pageable) {
-        return tagRepository.findAll(pageable)
-                .map(this::mapToDto);
-    }
-
-    @Override
-    public TagDTO updateTag(Long id, TagDTO tagDTO) {
-        Tag tag = tagRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Tag not found: " + id));
-
-        // Check if new name already exists
-        tagRepository.findByName(tagDTO.getName())
-                .ifPresent(existingTag -> {
-                    if (!existingTag.getId().equals(id)) {
-                        throw new RuntimeException("Tag already exists: " + tagDTO.getName());
-                    }
-                });
-
-        tag.setName(tagDTO.getName());
-        Tag updatedTag = tagRepository.save(tag);
-        return mapToDto(updatedTag);
-    }
-
-    @Override
-    @Transactional
-    public void deleteTag(Long id) {
-        Tag tag = tagRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Tag not found: " + id));
         
-        // First delete all associations in the join table
-        tagRepository.deleteTagAssociations(id);
-        
-        // Then delete the tag
-        tagRepository.delete(tag);
-    }
-
-    @Override
-    public List<TagDTO> getTagsByNameIn(List<String> tagNames) {
-        List<Tag> tags = tagRepository.findByNameIn(tagNames);
-        return tags.stream()
-                .map(this::mapToDto)
-                .collect(Collectors.toList());
-    }
-
-    private TagDTO mapToDto(Tag tag) {
-        if (tag == null) {
-            return null;
-        }
         return TagDTO.builder()
                 .id(tag.getId())
                 .name(tag.getName())
                 .build();
     }
 
-    private Tag mapToEntity(TagDTO dto) {
-        if (dto == null) {
-            return null;
-        }
-        return Tag.builder()
-                .id(dto.getId())
-                .name(dto.getName())
+    @Override
+    @Transactional
+    public void deleteTag(Long id) {
+        // 检查标签是否存在
+        Tag tag = tagRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Tag not found: " + id));
+        
+        tagRepository.deleteById(id);
+    }
+
+    @Override
+    @Transactional
+    public TagDTO updateTag(Long id, TagDTO tagDTO) {
+        Tag existingTag = tagRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Tag not found: " + id));
+
+        Tag updatedTag = Tag.builder()
+                .id(id)
+                .name(tagDTO.getName())
                 .build();
+        
+        tagRepository.update(updatedTag);
+        
+        return TagDTO.builder()
+                .id(updatedTag.getId())
+                .name(updatedTag.getName())
+                .build();
+    }
+
+    @Override
+    public List<TagDTO> getAllTags() {
+        List<Tag> tags = tagRepository.findAll();
+        return tags.stream()
+                .map(tag -> TagDTO.builder()
+                        .id(tag.getId())
+                        .name(tag.getName())
+                        .build())
+                .collect(java.util.stream.Collectors.toList());
+    }
+
+    @Override
+    public List<TagDTO> getTagsByNameIn(List<String> names) {
+        List<Tag> tags = tagRepository.findByNameIn(names);
+        return tags.stream()
+                .map(tag -> TagDTO.builder()
+                        .id(tag.getId())
+                        .name(tag.getName())
+                        .build())
+                .collect(java.util.stream.Collectors.toList());
     }
 }

@@ -12,12 +12,14 @@ import com.todolist.api.repository.TodoRepository;
 import com.todolist.api.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -29,8 +31,8 @@ public class TodoServiceImpl implements TodoService {
     private final ActivityService activityService;
     private final ActivityRepository activityRepository;
 
-
     @Override
+    @Transactional
     public TodoDTO createTodo(TodoDTO todoDTO) {
         String username = SecurityContextHolder.getContext().getAuthentication().getName();
         User user = userRepository.findByUsername(username)
@@ -38,7 +40,15 @@ public class TodoServiceImpl implements TodoService {
 
         Todo todo = todoMapper.todoDTOToTodo(todoDTO);
         todo.setUser(user);
-        Todo savedTodo = todoRepository.save(todo);
+        
+        // 设置ID为null让MyBatis自动生成
+        todoRepository.insert(todo);
+        
+        // 获取生成的ID的完整Todo
+        Todo savedTodo = todoRepository.findByUser(user.getId()).stream()
+                .filter(t -> t.getName().equals(todoDTO.getName()))
+                .findFirst()
+                .orElseThrow(() -> new RuntimeException("Failed to retrieve saved todo"));
         
         // Log activity
         activityService.logActivity(user, Action.CREATE, savedTodo);
@@ -55,35 +65,44 @@ public class TodoServiceImpl implements TodoService {
         Todo todo = todoRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Todo not found: " + id));
         
-        // Check ownership or admin role
-        if (!todo.getUser().equals(user) && !user.getRole().equals(Role.ADMIN)) {
-            throw new RuntimeException("Access denied: You don't own this todo");
+        // 验证权限
+        if (!todo.getUser().getId().equals(user.getId())) {
+            throw new RuntimeException("Access denied");
         }
         
         return todoMapper.todoToTodoDTO(todo);
     }
 
     @Override
+    @Transactional
     public TodoDTO updateTodo(Long id, TodoDTO todoDTO) {
         String username = SecurityContextHolder.getContext().getAuthentication().getName();
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new RuntimeException("User not found: " + username));
-        
-        Todo todo = todoRepository.findById(id)
+
+        Todo existingTodo = todoRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Todo not found: " + id));
         
-        // Check ownership or admin role
-        if (!todo.getUser().equals(user) && !user.getRole().equals(Role.ADMIN)) {
-            throw new RuntimeException("Access denied: You don't own this todo");
+        // 验证权限
+        if (!existingTodo.getUser().getId().equals(user.getId())) {
+            throw new RuntimeException("Access denied");
         }
 
-        todoMapper.updateTodoFromDTO(todoDTO, todo);
-        Todo updatedTodo = todoRepository.save(todo);
+        Todo updatedTodo = todoMapper.todoDTOToTodo(todoDTO);
+        updatedTodo.setId(id);
+        updatedTodo.setUser(user);
+        
+        todoRepository.update(updatedTodo);
         
         // Log activity
         activityService.logActivity(user, Action.UPDATE, updatedTodo);
         
-        return todoMapper.todoToTodoDTO(updatedTodo);
+        Todo resultTodo = todoRepository.findByUser(user.getId()).stream()
+                .filter(t -> t.getId().equals(id))
+                .findFirst()
+                .orElse(existingTodo);
+        
+        return todoMapper.todoToTodoDTO(resultTodo);
     }
 
     @Override
@@ -92,22 +111,19 @@ public class TodoServiceImpl implements TodoService {
         String username = SecurityContextHolder.getContext().getAuthentication().getName();
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new RuntimeException("User not found: " + username));
-        
+
         Todo todo = todoRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Todo not found: " + id));
         
-        // Check ownership or admin role
-        if (!todo.getUser().equals(user) && !user.getRole().equals(Role.ADMIN)) {
-            throw new RuntimeException("Access denied: You don't own this todo");
+        // 验证权限
+        if (!todo.getUser().getId().equals(user.getId())) {
+            throw new RuntimeException("Access denied");
         }
+
+        todoRepository.deleteById(id);
         
-        // Log delete activity before deleting the todo (without setting todo reference to avoid foreign key constraint)
+        // Log activity
         activityService.logActivity(user, Action.DELETE, todo);
-        
-        // Delete related activities first to avoid foreign key constraint violation
-        activityService.deleteActivitiesByTodoId(todo.getId());
-        
-        todoRepository.delete(todo);
     }
 
     @Override
@@ -115,8 +131,35 @@ public class TodoServiceImpl implements TodoService {
         String username = SecurityContextHolder.getContext().getAuthentication().getName();
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new RuntimeException("User not found: " + username));
-        return todoRepository.findByUser(user, pageable)
-                .map(todoMapper::todoToTodoDTO);
+
+        List<Todo> todos = todoRepository.findByUserId(user.getId());
+        
+        // 手动分页
+        int start = (int) pageable.getOffset();
+        int end = start + pageable.getPageSize();
+        List<Todo> pageTodos = todos.subList(start, Math.min(end, todos.size()));
+        
+        List<TodoDTO> todoDTOs = pageTodos.stream()
+                .map(todoMapper::todoToTodoDTO)
+                .collect(java.util.stream.Collectors.toList());
+        
+        return new PageImpl<>(todoDTOs, pageable, todos.size());
+    }
+
+    @Override
+    public Page<TodoDTO> getAllTodosForAdmin(Pageable pageable) {
+        List<Todo> allTodos = todoRepository.findAllForAdmin();
+        
+        // 手动分页
+        int start = (int) pageable.getOffset();
+        int end = start + pageable.getPageSize();
+        List<Todo> pageTodos = allTodos.subList(start, Math.min(end, allTodos.size()));
+        
+        List<TodoDTO> todoDTOs = pageTodos.stream()
+                .map(todoMapper::todoToTodoDTO)
+                .collect(java.util.stream.Collectors.toList());
+        
+        return new PageImpl<>(todoDTOs, pageable, allTodos.size());
     }
 
     @Override
@@ -124,8 +167,19 @@ public class TodoServiceImpl implements TodoService {
         String username = SecurityContextHolder.getContext().getAuthentication().getName();
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new RuntimeException("User not found: " + username));
-        return todoRepository.findByUserAndStatus(user, status, pageable)
-                .map(todoMapper::todoToTodoDTO);
+
+        List<Todo> todos = todoRepository.findByUserIdAndStatus(user.getId(), status);
+        
+        // 手动分页
+        int start = (int) pageable.getOffset();
+        int end = start + pageable.getPageSize();
+        List<Todo> pageTodos = todos.subList(start, Math.min(end, todos.size()));
+        
+        List<TodoDTO> todoDTOs = pageTodos.stream()
+                .map(todoMapper::todoToTodoDTO)
+                .collect(java.util.stream.Collectors.toList());
+        
+        return new PageImpl<>(todoDTOs, pageable, todos.size());
     }
 
     @Override
@@ -133,8 +187,19 @@ public class TodoServiceImpl implements TodoService {
         String username = SecurityContextHolder.getContext().getAuthentication().getName();
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new RuntimeException("User not found: " + username));
-        return todoRepository.findByUserAndDueDateBefore(user, dueDate, pageable)
-                .map(todoMapper::todoToTodoDTO);
+
+        List<Todo> todos = todoRepository.findByUserIdAndDueDateBefore(user.getId(), dueDate);
+        
+        // 手动分页
+        int start = (int) pageable.getOffset();
+        int end = start + pageable.getPageSize();
+        List<Todo> pageTodos = todos.subList(start, Math.min(end, todos.size()));
+        
+        List<TodoDTO> todoDTOs = pageTodos.stream()
+                .map(todoMapper::todoToTodoDTO)
+                .collect(java.util.stream.Collectors.toList());
+        
+        return new PageImpl<>(todoDTOs, pageable, todos.size());
     }
 
     @Override
@@ -142,8 +207,19 @@ public class TodoServiceImpl implements TodoService {
         String username = SecurityContextHolder.getContext().getAuthentication().getName();
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new RuntimeException("User not found: " + username));
-        return todoRepository.findByUserAndDueDateAfter(user, dueDate, pageable)
-                .map(todoMapper::todoToTodoDTO);
+
+        List<Todo> todos = todoRepository.findByUserIdAndDueDateAfter(user.getId(), dueDate);
+        
+        // 手动分页
+        int start = (int) pageable.getOffset();
+        int end = start + pageable.getPageSize();
+        List<Todo> pageTodos = todos.subList(start, Math.min(end, todos.size()));
+        
+        List<TodoDTO> todoDTOs = pageTodos.stream()
+                .map(todoMapper::todoToTodoDTO)
+                .collect(java.util.stream.Collectors.toList());
+        
+        return new PageImpl<>(todoDTOs, pageable, todos.size());
     }
 
     @Override
@@ -151,41 +227,47 @@ public class TodoServiceImpl implements TodoService {
         String username = SecurityContextHolder.getContext().getAuthentication().getName();
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new RuntimeException("User not found: " + username));
-        return todoRepository.findByUserAndDueDateBetween(user, startDate, endDate, pageable)
-                .map(todoMapper::todoToTodoDTO);
-    }
-    
-    @Override
-    public Page<TodoDTO> getAllTodosForAdmin(Pageable pageable) {
-        return todoRepository.findAll(pageable)
-                .map(todoMapper::todoToTodoDTO);
+
+        List<Todo> todos = todoRepository.findByUserIdAndDueDateBetween(user.getId(), startDate, endDate);
+        
+        // 手动分页
+        int start = (int) pageable.getOffset();
+        int end = start + pageable.getPageSize();
+        List<Todo> pageTodos = todos.subList(start, Math.min(end, todos.size()));
+        
+        List<TodoDTO> todoDTOs = pageTodos.stream()
+                .map(todoMapper::todoToTodoDTO)
+                .collect(java.util.stream.Collectors.toList());
+        
+        return new PageImpl<>(todoDTOs, pageable, todos.size());
     }
 
     @Override
+    @Transactional
     public TodoDTO updateTodoStatus(Long id, Status status) {
         String username = SecurityContextHolder.getContext().getAuthentication().getName();
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new RuntimeException("User not found: " + username));
-        
+
         Todo todo = todoRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Todo not found: " + id));
         
-        // Check ownership or admin role
-        if (!todo.getUser().equals(user) && !user.getRole().equals(Role.ADMIN)) {
-            throw new RuntimeException("Access denied: You don't own this todo");
+        // 验证权限
+        if (!todo.getUser().getId().equals(user.getId())) {
+            throw new RuntimeException("Access denied");
         }
-        
-        boolean wasCompleted = todo.getStatus() == Status.COMPLETED;
+
         todo.setStatus(status);
-        Todo updatedTodo = todoRepository.save(todo);
+        todoRepository.update(todo);
         
-        // Log appropriate activity
-        if (status == Status.COMPLETED && !wasCompleted) {
-            activityService.logActivity(user, Action.COMPLETE, updatedTodo);
-        } else {
-            activityService.logActivity(user, Action.UPDATE, updatedTodo);
-        }
+        // Log activity
+        activityService.logActivity(user, Action.UPDATE, todo);
         
-        return todoMapper.todoToTodoDTO(updatedTodo);
+        Todo resultTodo = todoRepository.findByUser(user.getId()).stream()
+                .filter(t -> t.getId().equals(id))
+                .findFirst()
+                .orElse(todo);
+        
+        return todoMapper.todoToTodoDTO(resultTodo);
     }
 }

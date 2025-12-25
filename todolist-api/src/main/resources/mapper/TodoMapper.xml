@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.todolist.api.repository.TodoRepository">
+
+    <!-- 结果映射 -->
+    <resultMap id="todoResultMap" type="com.todolist.api.model.Todo">
+        <id property="id" column="id"/>
+        <result property="name" column="name"/>
+        <result property="description" column="description"/>
+        <result property="dueDate" column="due_date"/>
+        <result property="status" column="status"/>
+        <result property="priority" column="priority"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+        <association property="user" javaType="com.todolist.api.model.User">
+            <id property="id" column="user_id"/>
+            <result property="username" column="username"/>
+            <result property="email" column="email"/>
+        </association>
+        <collection property="tags" ofType="com.todolist.api.model.Tag">
+            <id property="id" column="tag_id"/>
+            <result property="name" column="tag_name"/>
+        </collection>
+    </resultMap>
+
+    <!-- 基础CRUD操作 -->
+    <select id="findAll" resultMap="todoResultMap">
+        SELECT t.*, u.username, u.email, u.role as user_role,
+               tag.id as tag_id, tag.name as tag_name
+        FROM todos t
+        LEFT JOIN users u ON t.user_id = u.id
+        LEFT JOIN todo_tags tt ON t.id = tt.todo_id
+        LEFT JOIN tags tag ON tt.tag_id = tag.id
+        ORDER BY t.created_at DESC
+    </select>
+
+    <select id="findById" resultMap="todoResultMap">
+        SELECT t.*, u.username, u.email, u.role as user_role,
+               tag.id as tag_id, tag.name as tag_name
+        FROM todos t
+        LEFT JOIN users u ON t.user_id = u.id
+        LEFT JOIN todo_tags tt ON t.id = tt.todo_id
+        LEFT JOIN tags tag ON tt.tag_id = tag.id
+        WHERE t.id = #{id}
+    </select>
+
+    <insert id="insert" parameterType="com.todolist.api.model.Todo" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO todos (name, description, due_date, priority, status, user_id, created_at, updated_at)
+        VALUES (#{name}, #{description}, #{dueDate}, #{priority}, #{status}, #{user.id}, NOW(), NOW())
+    </insert>
+
+    <update id="update" parameterType="com.todolist.api.model.Todo">
+        UPDATE todos
+        SET name = #{name},
+            description = #{description},
+            due_date = #{dueDate},
+            priority = #{priority},
+            status = #{status},
+            updated_at = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM todos WHERE id = #{id}
+    </delete>
+
+    <!-- 用户相关查询 -->
+    <select id="findByUserId" resultMap="todoResultMap">
+        SELECT t.*, u.username, u.email, u.role as user_role,
+               tag.id as tag_id, tag.name as tag_name
+        FROM todos t
+        LEFT JOIN users u ON t.user_id = u.id
+        LEFT JOIN todo_tags tt ON t.id = tt.todo_id
+        LEFT JOIN tags tag ON tt.tag_id = tag.id
+        WHERE t.user_id = #{userId}
+        ORDER BY t.created_at DESC
+    </select>
+
+    <select id="findByUserIdAndStatus" resultMap="todoResultMap">
+        SELECT t.*, u.username, u.email, u.role as user_role,
+               tag.id as tag_id, tag.name as tag_name
+        FROM todos t
+        LEFT JOIN users u ON t.user_id = u.id
+        LEFT JOIN todo_tags tt ON t.id = tt.todo_id
+        LEFT JOIN tags tag ON tt.tag_id = tag.id
+        WHERE t.user_id = #{userId} AND t.status = #{status}
+        ORDER BY t.created_at DESC
+    </select>
+
+    <select id="findByUserIdAndDueDateBefore" resultMap="todoResultMap">
+        SELECT t.*, u.username, u.email, u.role as user_role,
+               tag.id as tag_id, tag.name as tag_name
+        FROM todos t
+        LEFT JOIN users u ON t.user_id = u.id
+        LEFT JOIN todo_tags tt ON t.id = tt.todo_id
+        LEFT JOIN tags tag ON tt.tag_id = tag.id
+        WHERE t.user_id = #{userId} AND t.due_date &lt; #{dueDate}
+        ORDER BY t.due_date ASC
+    </select>
+
+    <select id="findByUserIdAndDueDateAfter" resultMap="todoResultMap">
+        SELECT t.*, u.username, u.email, u.role as user_role,
+               tag.id as tag_id, tag.name as tag_name
+        FROM todos t
+        LEFT JOIN users u ON t.user_id = u.id
+        LEFT JOIN todo_tags tt ON t.id = tt.todo_id
+        LEFT JOIN tags tag ON tt.tag_id = tag.id
+        WHERE t.user_id = #{userId} AND t.due_date &gt; #{dueDate}
+        ORDER BY t.due_date ASC
+    </select>
+
+    <select id="findByUserIdAndDueDateBetween" resultMap="todoResultMap">
+        SELECT t.*, u.username, u.email, u.role as user_role,
+               tag.id as tag_id, tag.name as tag_name
+        FROM todos t
+        LEFT JOIN users u ON t.user_id = u.id
+        LEFT JOIN todo_tags tt ON t.id = tt.todo_id
+        LEFT JOIN tags tag ON tt.tag_id = tag.id
+        WHERE t.user_id = #{userId} 
+          AND t.due_date BETWEEN #{startDate} AND #{endDate}
+        ORDER BY t.due_date ASC
+    </select>
+
+    <!-- 管理员查询 -->
+    <select id="findAllForAdmin" resultMap="todoResultMap">
+        SELECT t.*, u.username, u.email, u.role as user_role,
+               tag.id as tag_id, tag.name as tag_name
+        FROM todos t
+        LEFT JOIN users u ON t.user_id = u.id
+        LEFT JOIN todo_tags tt ON t.id = tt.todo_id
+        LEFT JOIN tags tag ON tt.tag_id = tag.id
+        ORDER BY t.created_at DESC
+    </select>
+
+</mapper>

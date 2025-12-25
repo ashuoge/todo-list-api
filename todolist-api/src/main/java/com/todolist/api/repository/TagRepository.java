@@ -1,21 +1,21 @@
 package com.todolist.api.repository;
 
 import com.todolist.api.model.Tag;
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Modifying;
-import org.springframework.data.jpa.repository.Query;
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
-import java.util.Optional;
 
+@Mapper
 @Repository
-public interface TagRepository extends JpaRepository<Tag, Long> {
-    Optional<Tag> findByName(String name);
-    Boolean existsByName(String name);
-    List<Tag> findByNameIn(List<String> names);
+public interface TagRepository {
     
-    @Modifying
-    @Query(value = "DELETE FROM todo_tags WHERE tag_id = :tagId", nativeQuery = true)
-    void deleteTagAssociations(Long tagId);
+    List<Tag> findAll();
+    Tag findById(Long id);
+    int insert(Tag tag);
+    int update(Tag tag);
+    int deleteById(Long id);
+    boolean existsByName(@Param("name") String name);
+    List<Tag> findByNameIn(@Param("names") List<String> names);
 }
