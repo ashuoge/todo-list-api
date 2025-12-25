@@ -8,10 +8,10 @@ Todo List API 是一个基于Spring Boot的RESTful Web服务，采用分层架�
 
 - **后端框架**: Spring Boot 3.2.0
 - **数据库**: MySQL 8.0
-- **ORM**: Hibernate (JPA)
+- **ORM**: MyBatis 3.0.3
 - **安全**: Spring Security + JWT
 - **API文档**: Swagger/OpenAPI 3.0
-- **映射**: MapStruct
+- **映射**: 自定义Mapper + MapStruct
 - **构建工具**: Maven
 - **Java版本**: JDK 17+
 
@@ -43,14 +43,23 @@ service/
 ```
 
 ### 3. 数据访问层 (Data Access Layer)
-**职责**: 数据库操作，查询优化
+**职责**: 数据库操作，SQL映射和查询
 
 ```
 repository/
-├── TodoRepository    # Todo数据访问
-├── UserRepository    # 用户数据访问
-├── TagRepository     # 标签数据访问
-└── ActivityRepository # 活动数据访问
+├── TodoRepository    # Todo数据访问接口
+├── UserRepository    # 用户数据访问接口
+├── TagRepository     # 标签数据访问接口
+└── ActivityRepository # 活动数据访问接口
+```
+
+#### MyBatis映射层 (Mapping Layer)
+```
+mapper/
+├── TodoMapper.xml    # Todo SQL映射文件
+├── UserMapper.xml    # 用户 SQL映射文件
+├── TagMapper.xml     # 标签 SQL映射文件
+└── ActivityMapper.xml # 活动 SQL映射文件
 ```
 
 ### 4. 安全层 (Security Layer)
@@ -261,7 +270,7 @@ Todo List API is a Spring Boot-based RESTful web service implementing layered ar
 
 - **Backend Framework**: Spring Boot 3.2.0
 - **Database**: MySQL 8.0
-- **ORM**: Hibernate (JPA)
+- **ORM**: MyBatis 3.0.3
 - **Security**: Spring Security + JWT
 - **API Documentation**: Swagger/OpenAPI 3.0
 - **Mapping**: MapStruct
